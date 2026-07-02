@@ -1,0 +1,211 @@
+{
+	"info": {
+		"_postman_id": "d103a4ac-706f-4406-8c85-563e47cb9a62",
+		"name": "Collabera_GoRest API Tests",
+		"description": "Automated API tests for https://gorest.co.in/public/v2/users\n\nScenario 1: Create a new user (Name, Gender, Email, Status) and verify the returned id is numeric.\nScenario 2: Verify the status of the first entry in the user list is either 'active' or 'inactive'.\n\nAuthentication: GoRest requires a Bearer access token for POST/PUT/PATCH/DELETE requests.\nSet your token in the 'accessToken' environment/collection variable before running (see README).",
+		"schema": "https://schema.getpostman.com/json/collection/v2.0.0/collection.json",
+		"_exporter_id": "11314989"
+	},
+	"item": [
+		{
+			"name": "Scenario 1 - Create User and Verify Numeric ID",
+			"event": [
+				{
+					"listen": "prerequest",
+					"script": {
+						"type": "text/javascript",
+						"exec": [
+							"// Generate a unique email each run so the API doesn't reject duplicates",
+							"const rand = Math.floor(Math.random() * 1000000);",
+							"pm.collectionVariables.set('randomEmail', `qa.candidate.${rand}@example.com`);",
+							"pm.collectionVariables.set('randomName', `QA Candidate ${rand}`);"
+						]
+					}
+				},
+				{
+					"listen": "test",
+					"script": {
+						"type": "text/javascript",
+						"exec": [
+							"pm.test('Status code is 201 Created', function () {",
+							"    pm.response.to.have.status(201);",
+							"});",
+							"",
+							"const jsonData = pm.response.json();",
+							"",
+							"pm.test('Response contains an id field', function () {",
+							"    pm.expect(jsonData).to.have.property('id');",
+							"});",
+							"",
+							"pm.test('id returned is in numerical format', function () {",
+							"    pm.expect(typeof jsonData.id).to.eql('number');",
+							"    pm.expect(Number.isInteger(jsonData.id)).to.be.true;",
+							"    pm.expect(jsonData.id).to.be.above(0);",
+							"});",
+							"",
+							"pm.test('Response echoes the submitted Name, Gender, Email, Status', function () {",
+							"    pm.expect(jsonData.name).to.eql(pm.collectionVariables.get('randomName'));",
+							"    pm.expect(jsonData.email).to.eql(pm.collectionVariables.get('randomEmail'));",
+							"    pm.expect(jsonData.gender).to.eql('female');",
+							"    pm.expect(jsonData.status).to.eql('active');",
+							"});",
+							"",
+							"// Save created id so it can optionally be cleaned up / reused by later requests",
+							"if (jsonData.id) {",
+							"    pm.collectionVariables.set('createdUserId', jsonData.id);",
+							"}"
+						]
+					}
+				}
+			],
+			"request": {
+				"method": "POST",
+				"header": [
+					{
+						"key": "Authorization",
+						"value": "Bearer {{accessToken}}",
+						"type": "text"
+					},
+					{
+						"key": "Content-Type",
+						"value": "application/json",
+						"type": "text"
+					}
+				],
+				"body": {
+					"mode": "raw",
+					"raw": "{\n    \"name\": \"{{randomName}}\",\n    \"gender\": \"female\",\n    \"email\": \"{{randomEmail}}\",\n    \"status\": \"active\"\n}"
+				},
+				"url": "{{baseUrl}}/users",
+				"description": "Creates a new user (employee) entry with Name, Gender, Email and Status, then verifies the returned id is numeric."
+			},
+			"response": []
+		},
+		{
+			"name": "Scenario 2 - Verify First Entry Status is active or inactive",
+			"event": [
+				{
+					"listen": "test",
+					"script": {
+						"type": "text/javascript",
+						"exec": [
+							"pm.test('Status code is 200 OK', function () {",
+							"    pm.response.to.have.status(200);",
+							"});",
+							"",
+							"const jsonData = pm.response.json();",
+							"",
+							"pm.test('Response is a non-empty array of users', function () {",
+							"    pm.expect(Array.isArray(jsonData)).to.be.true;",
+							"    pm.expect(jsonData.length).to.be.above(0);",
+							"});",
+							"",
+							"pm.test('First entry has a status field', function () {",
+							"    pm.expect(jsonData[0]).to.have.property('status');",
+							"});",
+							"",
+							"pm.test('Status for first entry is only either \"active\" or \"inactive\"', function () {",
+							"    pm.expect(['active', 'inactive']).to.include(jsonData[0].status);",
+							"});"
+						]
+					}
+				}
+			],
+			"request": {
+				"method": "GET",
+				"header": [
+					{
+						"key": "Authorization",
+						"value": "Bearer {{accessToken}}",
+						"type": "text"
+					}
+				],
+				"url": "{{baseUrl}}/users",
+				"description": "Fetches the users list and verifies the status of the first entry is either 'active' or 'inactive'."
+			},
+			"response": []
+		},
+		{
+			"name": "Cleanup - Delete Created Test User",
+			"event": [
+				{
+					"listen": "test",
+					"script": {
+						"type": "text/javascript",
+						"exec": [
+							"pm.test('Status code is 204 No Content (or 404 if already removed)', function () {",
+							"    pm.expect([204, 404]).to.include(pm.response.code);",
+							"});"
+						]
+					}
+				}
+			],
+			"request": {
+				"method": "DELETE",
+				"header": [
+					{
+						"key": "Authorization",
+						"value": "Bearer {{accessToken}}",
+						"type": "text"
+					}
+				],
+				"url": "{{baseUrl}}/users/{{createdUserId}}",
+				"description": "Optional teardown: deletes the user created in Scenario 1 to keep the sandbox tidy. Safe to run or skip."
+			},
+			"response": []
+		}
+	],
+	"auth": {
+		"type": "bearer",
+		"bearer": {
+			"token": "4384d062ad9a71729c0d967b3c115fdaa7ee59ebad8fc0a690a379c48fcc5f4a"
+		}
+	},
+	"event": [
+		{
+			"listen": "prerequest",
+			"script": {
+				"type": "text/javascript",
+				"packages": {},
+				"exec": [
+					""
+				]
+			}
+		},
+		{
+			"listen": "test",
+			"script": {
+				"type": "text/javascript",
+				"packages": {},
+				"exec": [
+					""
+				]
+			}
+		}
+	],
+	"variable": [
+		{
+			"key": "baseUrl",
+			"value": "https://gorest.co.in/public/v2",
+			"type": "string"
+		},
+		{
+			"key": "accessToken",
+			"value": "REPLACE_WITH_YOUR_GOREST_ACCESS_TOKEN",
+			"type": "string"
+		},
+		{
+			"key": "createdUserId",
+			"value": "",
+			"type": "string"
+		},
+		{
+			"key": "randomEmail",
+			"value": ""
+		},
+		{
+			"key": "randomName",
+			"value": ""
+		}
+	]
+}
